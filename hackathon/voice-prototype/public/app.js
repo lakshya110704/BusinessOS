@@ -48,6 +48,7 @@ async function say(text, { listenAfter = false } = {}) {
 function interrupt() {
   sayId++;
   speech.cancel();
+  speech.abort();
 }
 
 const canAutoListen = () => speech.supported && !S.micBlocked && S.lastVoice;

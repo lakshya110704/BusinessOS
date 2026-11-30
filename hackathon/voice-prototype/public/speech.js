@@ -70,6 +70,17 @@ export function createSpeech({ onInterim = () => {}, onFinal = () => {}, onError
 
     stop() { if (rec) { try { rec.stop(); } catch { /* ignore */ } } },
 
+    // Drop the current listen without delivering anything (user tapped or typed instead).
+    abort() {
+      const r = rec;
+      rec = null;
+      if (!r) return;
+      r.onresult = null; r.onerror = null;
+      r.onend = () => { api.listening = false; onState(); };
+      try { r.abort(); } catch { /* ignore */ }
+      api.listening = false; onState();
+    },
+
     // Speak sentence by sentence (Chrome cuts off long utterances). Resolves when done or cancelled.
     speak(text) {
       if (!synth || !text) return Promise.resolve();
