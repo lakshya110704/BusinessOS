@@ -1,0 +1,14 @@
+{
+  "name": "businessos-voice",
+  "version": "0.1.0",
+  "description": "Voice-first Hindi/Hinglish khata (ledger) for Indian shopkeepers. Works with no API key.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
