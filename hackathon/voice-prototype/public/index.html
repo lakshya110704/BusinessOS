@@ -51,7 +51,45 @@
         <button type="submit" class="pill send">Bhejo</button>
       </form>
     </section>
+
+    <section id="ledger" class="screen" aria-label="Khata">
+      <h1 class="h">Khata</h1>
+      <p class="sub">Kul baaki udhaar: <strong id="ledgerTotal">₹0</strong></p>
+      <ul id="ledgerList" class="list"></ul>
+      <button id="resetBtn" class="pill reset" type="button">Demo data dobara shuru karein</button>
+    </section>
+
+    <section id="summary" class="screen" aria-label="Hisaab">
+      <h1 class="h">Aaj ka hisaab</h1>
+      <div class="tiles">
+        <div class="tile sale"><span>Aaj ki bikri</span><strong id="tSales">₹0</strong></div>
+        <div class="tile udhaar"><span>Aaj diya udhaar</span><strong id="tGiven">₹0</strong></div>
+        <div class="tile jama"><span>Aaj jama hua</span><strong id="tGot">₹0</strong></div>
+        <div class="tile total"><span>Kul baaki udhaar</span><strong id="tTotal">₹0</strong></div>
+      </div>
+      <button id="closingBtn" class="closing" type="button">🔊 Closing: din ka hisaab suniye</button>
+      <h2 class="h2">Sabse zyada baaki</h2>
+      <ul id="topList" class="list"></ul>
+    </section>
   </main>
+
+  <nav class="tabs" aria-label="Screens">
+    <button type="button" data-tab="home" class="active" aria-current="page"><span aria-hidden="true">🎙️</span>Bolo</button>
+    <button type="button" data-tab="ledger"><span aria-hidden="true">📒</span>Khata</button>
+    <button type="button" data-tab="summary"><span aria-hidden="true">📊</span>Hisaab</button>
+  </nav>
+
+  <div id="remind" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="remindTitle">
+    <div class="sheet">
+      <h2 id="remindTitle" class="h2">Yaad dilane ka message</h2>
+      <p id="remindText" class="draft"></p>
+      <a id="remindLink" class="wa" href="#" target="_blank" rel="noopener">WhatsApp par bhejo</a>
+      <div class="row2">
+        <button id="remindCopy" class="pill" type="button">Copy</button>
+        <button id="remindClose" class="pill" type="button">Band karo</button>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="app.js"></script>
 </body>
