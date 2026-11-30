@@ -58,6 +58,7 @@ function renderCards(saved = false) {
   const box = $('#cards');
   box.innerHTML = '';
   const entries = S.pending?.kind === 'entries' ? S.pending.entries : [];
+  $('#home').classList.toggle('compact', entries.length > 0 && !saved);
   entries.forEach((e, i) => {
     const card = document.createElement('div');
     card.className = `card ${e.type || ''}${saved ? ' saved' : ''}${S.mode === 'ask' && S.idx === i ? ' asking' : ''}`;
@@ -399,6 +400,108 @@ if (!speech.supported) {
 } else if (!window.isSecureContext) {
   showNotice('Mic ke liye https ya localhost chahiye. Abhi neeche likh kar chalaiye.');
 }
+
+// ---------------------------------------------------------------- screens
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(el => el.classList.toggle('active', el.id === name));
+  document.querySelectorAll('.tabs button').forEach(b => {
+    const on = b.dataset.tab === name;
+    b.classList.toggle('active', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  if (name === 'ledger') renderLedger();
+  if (name === 'summary') renderSummary();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => showScreen(b.dataset.tab)));
+
+const TX_LABEL = { udhaar: 'udhaar', jama: 'jama', sale: 'bikri' };
+function remindButton(name) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'remindBtn';
+  b.textContent = `Yaad dilao (WhatsApp)`;
+  b.addEventListener('click', () => openRemind(name));
+  return b;
+}
+
+function renderLedger() {
+  $('#ledgerTotal').textContent = `₹${fmt(ledger.totalUdhaar())}`;
+  const list = $('#ledgerList');
+  list.innerHTML = '';
+  const txns = ledger.txns();
+  for (const { name, balance } of ledger.balances()) {
+    const li = document.createElement('li');
+    const recent = txns.filter(t => t.customer === name).slice(0, 2)
+      .map(t => `${TX_LABEL[t.type]} ₹${fmt(t.amount)} · ${new Date(t.ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`)
+      .join('  |  ');
+    li.innerHTML = `<div class="line"><span class="name">${esc(name)}</span>
+      <span class="bal${balance > 0 ? '' : ' zero'}">${balance > 0 ? '₹' + fmt(balance) : 'Kuch baaki nahi'}</span></div>
+      ${recent ? `<div class="recent">${esc(recent)}</div>` : ''}`;
+    if (balance > 0) li.appendChild(remindButton(name));
+    list.appendChild(li);
+  }
+}
+
+function renderSummary() {
+  $('#tSales').textContent = `₹${fmt(ledger.today('sale').total)}`;
+  $('#tGiven').textContent = `₹${fmt(ledger.today('udhaar').total)}`;
+  $('#tGot').textContent = `₹${fmt(ledger.today('jama').total)}`;
+  $('#tTotal').textContent = `₹${fmt(ledger.totalUdhaar())}`;
+  const list = $('#topList');
+  list.innerHTML = '';
+  const top = ledger.topDebtors(3);
+  if (!top.length) list.innerHTML = '<li>Kisi ka udhaar baaki nahi 🎉</li>';
+  for (const { name, balance } of top) {
+    const li = document.createElement('li');
+    li.innerHTML = `<div class="line"><span class="name">${esc(name)}</span><span class="bal">₹${fmt(balance)}</span></div>`;
+    li.appendChild(remindButton(name));
+    list.appendChild(li);
+  }
+}
+
+$('#closingBtn').addEventListener('click', () => {
+  interrupt();
+  S.lastVoice = false;
+  const text = ledger.summaryText();
+  setStatus(text);
+  speech.speak(text);
+});
+
+function openRemind(name) {
+  $('#remindText').textContent = ledger.reminderText(name);
+  $('#remindLink').href = ledger.reminderLink(name);
+  $('#remindCopy').textContent = 'Copy';
+  $('#remind').hidden = false;
+  $('#remindLink').focus();
+}
+$('#remindClose').addEventListener('click', () => { $('#remind').hidden = true; });
+$('#remind').addEventListener('click', ev => { if (ev.target.id === 'remind') $('#remind').hidden = true; });
+$('#remindCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('#remindText').textContent); $('#remindCopy').textContent = 'Copy ho gaya ✓'; }
+  catch { $('#remindCopy').textContent = 'Copy nahi hua'; }
+});
+
+let resetArmed = false;
+$('#resetBtn').addEventListener('click', () => {
+  const btn = $('#resetBtn');
+  if (!resetArmed) {
+    resetArmed = true; btn.classList.add('armed'); btn.textContent = 'Pakka? Sab entries mit jayengi. Dobara dabaiye';
+    setTimeout(() => { resetArmed = false; btn.classList.remove('armed'); btn.textContent = 'Demo data dobara shuru karein'; }, 4000);
+    return;
+  }
+  resetArmed = false;
+  ledger.reset();
+  btn.classList.remove('armed'); btn.textContent = 'Demo data dobara shuru karein';
+  resetFlow(); renderCards(); showAnswer(''); showTranscript(''); setStatus('Mic dabaiye aur boliye');
+  renderLedger();
+});
+
+window.addEventListener('ledger-changed', () => {
+  if ($('#ledger').classList.contains('active')) renderLedger();
+  if ($('#summary').classList.contains('active')) renderSummary();
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') $('#remind').hidden = true; });
 
 fetch('api/config').then(r => (r.ok ? r.json() : {})).then(c => { S.llm = Boolean(c.llm); }).catch(() => {});
 
