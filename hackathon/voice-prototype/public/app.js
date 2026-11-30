@@ -36,10 +36,18 @@ function showAnswer(text) {
 }
 
 // Speak, show, and optionally reopen the mic afterwards.
+let sayId = 0;
 async function say(text, { listenAfter = false } = {}) {
+  const id = ++sayId;
   setStatus(text);
   await speech.speak(text);
-  if (listenAfter && canAutoListen()) speech.listen();
+  // Only reopen the mic if nothing newer (a tap, another reply) happened meanwhile.
+  if (listenAfter && id === sayId && canAutoListen()) speech.listen();
+}
+
+function interrupt() {
+  sayId++;
+  speech.cancel();
 }
 
 const canAutoListen = () => speech.supported && !S.micBlocked && S.lastVoice;
@@ -80,7 +88,7 @@ function renderChoices(list) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = label;
-    b.addEventListener('click', () => { S.lastVoice = false; applyAnswer(value); });
+    b.addEventListener('click', () => { interrupt(); applyAnswer(value); });
     box.appendChild(b);
   });
 }
@@ -349,7 +357,7 @@ export function closing() {
 // ---------------------------------------------------------------- wiring
 $('#mic').addEventListener('click', () => {
   if (speech.listening) return speech.stop();
-  if (speech.speaking) speech.cancel();
+  interrupt();
   if (!speech.supported) {
     showNotice('Is browser mein awaaz pehchanna nahi chalta. Chrome use kariye, ya neeche likh kar chalaiye.');
     $('#textInput').focus();
@@ -360,20 +368,20 @@ $('#mic').addEventListener('click', () => {
   speech.listen();
 });
 
-$('#yesBtn').addEventListener('click', () => { speech.cancel(); commit(); });
-$('#noBtn').addEventListener('click', () => { speech.cancel(); reject(); });
+$('#yesBtn').addEventListener('click', () => { interrupt(); commit(); });
+$('#noBtn').addEventListener('click', () => { interrupt(); reject(); });
 
 $('#textForm').addEventListener('submit', ev => {
   ev.preventDefault();
   const v = $('#textInput').value.trim();
   if (!v) return;
   $('#textInput').value = '';
-  speech.cancel();
+  interrupt();
   handleInput([v], false);
 });
 
 document.querySelectorAll('[data-say]').forEach(b => b.addEventListener('click', () => {
-  speech.cancel();
+  interrupt();
   handleInput([b.dataset.say], false);
 }));
 

@@ -153,7 +153,7 @@ const SUMMARY_WORDS = keySet(['closing', 'summary', 'hisaab kitaab', 'saransh'])
 const TODAY = keySet(['aaj', 'aj', 'today']);
 
 const YES = keySet(['haan', 'han', 'ha', 'haa', 'hanji', 'haanji', 'ji', 'jee', 'sahi', 'theek', 'thik', 'thick',
-  'yes', 'ok', 'okay', 'okk', 'bilkul', 'correct', 'right', 'karo', 'likho', 'save', 'yeah', 'yup', 'hm', 'hmm']);
+  'yes', 'ok', 'okay', 'okk', 'bilkul', 'correct', 'right', 'karo', 'likho', 'save', 'yeah', 'yup']);
 const NO = keySet(['nahi', 'nahin', 'nai', 'nahee', 'na', 'naa', 'no', 'galat', 'mat', 'cancel', 'ruko', 'wrong',
   'nope', 'bilkulnahi']);
 

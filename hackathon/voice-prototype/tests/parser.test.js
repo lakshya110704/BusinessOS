@@ -177,7 +177,7 @@ test('25. total udhaar and closing', () => {
 test('26. yes / no / unclear', () => {
   for (const y of ['haan', 'Haan ji', 'हाँ', 'theek hai', 'sahi hai', 'yes', 'bilkul']) assert.equal(parseYesNo(y), 'yes', y);
   for (const n of ['nahi', 'नहीं', 'galat hai', 'nahin sahi nahi hai', 'no']) assert.equal(parseYesNo(n), 'no', n);
-  for (const u of ['', 'umm', 'kal aana']) assert.equal(parseYesNo(u), null, u);
+  for (const u of ['', 'umm', 'hmm', 'kal aana']) assert.equal(parseYesNo(u), null, u);
 });
 
 // ---------- Follow-up answers ----------
