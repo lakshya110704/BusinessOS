@@ -40,6 +40,12 @@ Project rules + current status: **[CLAUDE.md](CLAUDE.md)**. Full spec: `CLAUDE_C
   `--truth truth.json` (what was really said per call) to score the extraction. It has only
   been run on three clean voice notes so far, not on real calls.
 
+- **Khata by voice** — `web/khata` is a phone web app where the owner says each udhaar, payment
+  and sale in Hindi or Hinglish, hears it read back, and says "haan". It works offline and saves
+  to the shop's account. Served at `/khata`; create a shop's private link with
+  `python scripts/khata_link.py <owner phone> --base https://your-host`. The mic needs Chrome
+  and `https` (or localhost), and has not been tested on a real phone yet.
+
 ## Quick start
 
 ```bash

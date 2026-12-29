@@ -62,6 +62,14 @@ Pipeline: `incoming message → type detector → parser (text/voice/pdf/image) 
 
 **Owner assistant (BOS-49):** when the *owner* texts the business line a free-form question (sender == `businesses.phone_number`), `message_router` routes it to `app/core/assistant.py` instead of the order pipeline — a tool-calling agent (`openai_client.complete_with_tools`) over read-only repo queries (`sales_summary`, `pending_udhaar`, `recent_orders`; stock/reorder tools land with BOS-50/51). Answers in Hindi/Hinglish from real data; never invents numbers.
 
+**Khata (spoken ledger):** `web/khata` is a phone web app where the owner speaks udhaar / jama / sale
+entries. Each shop opens it with a private link (`python scripts/khata_link.py <owner phone> --base <url>`;
+needs the business row and migration 004). The phone saves first, then syncs to `khata_entries`;
+entries are voided, never deleted, and balances are always computed from them. The parser is
+rule-based (`public/parser.js`): when unsure it must ask, never pick. Tests: `cd web/khata && npm test`,
+and `KHATA_TEST_DB_URL=<empty scratch Postgres> pytest tests/test_khata.py` for the SQL.
+The WhatsApp order pipeline does not write to the khata yet.
+
 ---
 
 ## Stack
@@ -98,7 +106,7 @@ Pipeline: `incoming message → type detector → parser (text/voice/pdf/image) 
 app/
   main.py            FastAPI app (lifespan) + router mounts
   config.py          pydantic-settings (all env vars; source of truth for names)
-  api/               webhook.py (GET verify + signed POST), health.py
+  api/               webhook.py (GET verify + signed POST), health.py, khata.py (POST /api/khata/sync)
   core/              message_router · intent_classifier · entity_extractor · context_enricher
                      action_generator · action_executor · confirm_engine
                      assistant (owner "ask your business anything" — tool-calling over repos)
@@ -110,6 +118,7 @@ app/
   queue/             redis_client · producer · consumer (SEPARATE worker process)
   scheduler/         jobs.py (expire_confirmations; daily-summary + reminders TBD = LAK-21/22)
   utils/             phone · logger
+web/khata/           the khata web app (voice entry, works offline), served at /khata; public/ + tests/
 tests/               unit tests + conftest + fixtures/ (50-msg corpus + 3 .ogg voice notes)
 scripts/             setup_db · test_webhook_local
 docs/ARCHITECTURE.md   full file-by-file code walkthrough (read this to understand the code)

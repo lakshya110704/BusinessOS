@@ -1,9 +1,11 @@
 """FastAPI application entry point for BusinessOS."""
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
-from app.api import health, webhook
+from app.api import health, khata, webhook
 from app.config import settings
 from app.utils.logger import get_logger
 
@@ -31,6 +33,11 @@ app = FastAPI(title="BusinessOS", version="0.1.0", lifespan=lifespan)
 
 app.include_router(health.router)
 app.include_router(webhook.router)
+app.include_router(khata.router)
+
+# The khata web app. Same origin as its API, so no CORS is needed.
+_KHATA_WEB = Path(__file__).resolve().parent.parent / "web" / "khata" / "public"
+app.mount("/khata", StaticFiles(directory=_KHATA_WEB, html=True), name="khata")
 
 
 @app.get("/")

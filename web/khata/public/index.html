@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0d0d">
+  <meta name="description" content="Bol kar khata likhiye. Voice-first udhaar aur bikri ledger for Indian shopkeepers.">
+  <title>BusinessOS</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><b id="shopName"></b> <span>BusinessOS</span></div>
+    <button id="langBtn" class="pill" type="button" aria-label="Bhasha badlein">हिंदी</button>
+  </header>
+
+  <div id="noShop" class="noShop" hidden>
+    <h1 class="h">Apni dukaan ka link kholiye</h1>
+    <p>BusinessOS ne jo link WhatsApp par bheja hai, use Chrome mein kholiye. Khata wahin milega.</p>
+    <a class="pill" href="?demo">Demo dekhiye</a>
+  </div>
+  <button id="sync" class="sync" type="button" aria-live="polite" hidden></button>
+
+  <main>
+    <section id="home" class="screen active" aria-label="Home">
+      <p id="notice" class="notice" hidden></p>
+      <p id="status" class="status" aria-live="polite">Mic dabaiye aur boliye</p>
+
+      <button id="mic" class="mic" type="button" aria-label="Mic dabaiye aur boliye">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 1 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 1 2 0 8 8 0 0 1-7 7.94V22h-2v-2.56a8 8 0 0 1-7-7.94 1 1 0 1 1 2 0 6 6 0 0 0 12 0Z"/></svg>
+      </button>
+
+      <p id="transcript" class="transcript" aria-live="polite"></p>
+      <div id="answer" class="answer" hidden aria-live="polite"></div>
+      <div id="cards" class="cards"></div>
+      <button id="undoBtn" class="pill undo" type="button" hidden>Galat likha? Hatao</button>
+      <div id="choices" class="choices" hidden></div>
+
+      <div id="confirmBar" class="confirm" hidden>
+        <button id="noBtn" class="big no" type="button" aria-label="Nahi, galat hai">✗<span>Nahi</span></button>
+        <button id="yesBtn" class="big yes" type="button" aria-label="Haan, sahi hai">✓<span>Haan</span></button>
+      </div>
+
+      <details id="examples" class="examples">
+        <summary>Mic nahi chal raha? Yahan dabaiye</summary>
+        <div class="chips">
+          <button type="button" data-say="Sharma ji ko 250 ka saman udhaar diya, aur 3 kilo chawal bika 180 mein.">Sharma ji ko 250 udhaar + 3 kilo chawal 180</button>
+          <button type="button" data-say="Haan">Haan</button>
+          <button type="button" data-say="Nahi">Nahi</button>
+          <button type="button" data-say="Sharma ji ka kitna baaki hai?">Sharma ji ka kitna baaki?</button>
+          <button type="button" data-say="Aaj kitni bikri hui?">Aaj kitni bikri?</button>
+          <button type="button" data-say="Verma ji ne 200 rupaye jama kiye">Verma ji ne 200 jama kiye</button>
+        </div>
+      </details>
+
+      <form id="textForm" class="textform" autocomplete="off">
+        <input id="textInput" type="text" inputmode="text" placeholder="Ya yahan likhiye…" aria-label="Likh kar boliye">
+        <button type="submit" class="pill send">Bhejo</button>
+      </form>
+    </section>
+
+    <section id="ledger" class="screen" aria-label="Khata">
+      <h1 class="h">Khata</h1>
+      <p class="sub">Kul baaki udhaar: <strong id="ledgerTotal">₹0</strong></p>
+      <ul id="ledgerList" class="list"></ul>
+      <button id="resetBtn" class="pill reset" type="button">Demo data dobara shuru karein</button>
+    </section>
+
+    <section id="summary" class="screen" aria-label="Hisaab">
+      <h1 class="h">Aaj ka hisaab</h1>
+      <div class="tiles">
+        <div class="tile sale"><span>Aaj ki bikri</span><strong id="tSales">₹0</strong></div>
+        <div class="tile udhaar"><span>Aaj diya udhaar</span><strong id="tGiven">₹0</strong></div>
+        <div class="tile jama"><span>Aaj jama hua</span><strong id="tGot">₹0</strong></div>
+        <div class="tile total"><span>Kul baaki udhaar</span><strong id="tTotal">₹0</strong></div>
+      </div>
+      <button id="closingBtn" class="closing" type="button">🔊 Closing: din ka hisaab suniye</button>
+      <h2 class="h2">Sabse zyada baaki</h2>
+      <ul id="topList" class="list"></ul>
+      <h2 class="h2">Aaj ki entries</h2>
+      <ul id="todayList" class="list entries"></ul>
+    </section>
+  </main>
+
+  <nav class="tabs" aria-label="Screens">
+    <button type="button" data-tab="home" class="active" aria-current="page"><span aria-hidden="true">🎙️</span>Bolo</button>
+    <button type="button" data-tab="ledger"><span aria-hidden="true">📒</span>Khata</button>
+    <button type="button" data-tab="summary"><span aria-hidden="true">📊</span>Hisaab</button>
+  </nav>
+
+  <div id="remind" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="remindTitle">
+    <div class="sheet">
+      <h2 id="remindTitle" class="h2">Yaad dilane ka message</h2>
+      <p id="remindText" class="draft"></p>
+      <form id="phoneForm" class="textform" autocomplete="off">
+        <input id="phoneInput" type="tel" inputmode="tel" placeholder="Grahak ka mobile number" aria-label="Grahak ka mobile number">
+        <button type="submit" class="pill">Save</button>
+      </form>
+      <p id="phoneError" class="phoneError" role="alert" hidden>10 ank ka sahi mobile number likhiye.</p>
+      <a id="remindLink" class="wa" href="#" target="_blank" rel="noopener">WhatsApp par bhejo</a>
+      <div class="row2">
+        <button id="remindCopy" class="pill" type="button">Copy</button>
+        <button id="remindClose" class="pill" type="button">Band karo</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
