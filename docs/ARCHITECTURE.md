@@ -325,3 +325,48 @@ by the extractor (null qty + `ambiguities`). Tests assert each at the correct la
 
 **`app/parsers/text_parser.py`** (LAK-12): extracts the text body and NFC-normalizes it (so Hindi
 combining characters store/compare consistently). `route()` uses it for `type == "text"`.
+
+---
+---
+
+# Part 4 — Khata by voice
+
+## The flow
+
+```
+phone (web/khata) ── speak ─► parser.js ─► read back ─► "haan"
+      │ saved on the phone first (localStorage)
+      └─ shop.js ── POST /api/khata/sync (Bearer shop token) ─► api/khata.py
+                                  └─ khata_sync() in Postgres ─► khata_entries
+```
+
+## Server
+
+- `app/api/khata.py` — the one endpoint. A bad entry comes back in `rejected` so it cannot block
+  the others. A wrong phone clock falls back to the server time.
+- `app/db/repositories/khata_repo.py` — only the SHA-256 of a shop token is stored.
+- `app/db/migrations/004_khata.sql` — `khata_customers`, `khata_entries`, `khata_access` and
+  `khata_sync()`, which saves and returns the whole khata in one transaction. Entry ids are made on
+  the phone, so a retry never records twice. Entries are voided, never deleted.
+- `scripts/khata_link.py` — creates a shop's private link.
+
+## Phone (`web/khata/public/`)
+
+- `parser.js` — Hindi/Hinglish rules. When unsure it asks, it never picks.
+- `ledger.js` — balances and totals, computed from entries.
+- `shop.js` — sync, offline queue and shop switching.
+- `app.js` — the conversation and screens. `speech.js` — mic and voice. `sw.js` — opens offline.
+
+## Part payments on WhatsApp
+
+`app/core/balances.py`: a balance is a customer's orders minus their payments. Payments cover the
+oldest orders first. `orders.payment_status` only records the result.
+
+## Debugging by symptom (Part 4)
+
+| Symptom | Look here |
+|---|---|
+| "Yeh link band hai" | Token revoked or wrong; make a new link with `khata_link.py` |
+| Entries stay on the phone | `/api/khata/sync` status; migration 004 applied? |
+| Mic does nothing | Needs Chrome and https (or localhost) |
+| Balance looks wrong | Voided entries are excluded; check `khata_entries.voided_at` |
