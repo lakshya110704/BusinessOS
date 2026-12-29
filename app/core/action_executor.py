@@ -3,7 +3,7 @@
 Called by confirm_engine.handle_reply() once the owner taps "Confirm". Handles:
 - create_order: upsert contact → insert order (ORD-YYYY-NNN) → bump contact stats
                → schedule a payment reminder if terms/date are known
-- record_payment: insert a payment row (and mark the linked order paid if known)
+- record_payment: insert a payment row → pay off the contact's oldest orders with it
 
 The confirm engine's atomic claim_pending guarantees execute() runs at most once
 per confirmation, which is our idempotency boundary.
@@ -13,6 +13,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+from app.core.balances import Balance, settle_contact
 from app.db.repositories import contact_repo, order_repo, payment_repo, task_repo
 from app.utils.logger import get_logger
 
@@ -37,6 +38,18 @@ def _reminder_date(fields: dict) -> Optional[str]:
     if terms == "advance":
         return today.isoformat()
     return None
+
+
+async def _settle(business_id: str, contact_id: Optional[str]) -> Optional[Balance]:
+    """settle_contact, but never fails the action: the order or payment is already saved,
+    so an error here must not hide that from the owner. The next settle catches up."""
+    if not contact_id:
+        return None
+    try:
+        return await settle_contact(business_id, contact_id)
+    except Exception:
+        logger.exception("settle_failed", extra={"contact_id": contact_id})
+        return None
 
 
 async def _create_order(proposed_action: dict, business_id: str, source_message_id: Optional[str] = None) -> dict:
@@ -88,8 +101,12 @@ async def _create_order(proposed_action: dict, business_id: str, source_message_
     if contact_id:
         await contact_repo.increment_stats(contact_id, orders_delta=1, amount_delta=amount or 0)
 
-    # 4) Schedule a payment reminder if we know when payment is due.
-    reminder_date = _reminder_date(fields)
+    # 4) Money paid in advance may already cover this order.
+    balance = await _settle(business_id, contact_id)
+    already_paid = balance is not None and order["id"] in balance.paid_orders
+
+    # 5) Schedule a payment reminder if we know when payment is due.
+    reminder_date = None if already_paid else _reminder_date(fields)
     if reminder_date:
         await task_repo.create({
             "business_id": business_id,
@@ -106,6 +123,12 @@ async def _create_order(proposed_action: dict, business_id: str, source_message_
 
 async def _record_payment(proposed_action: dict, business_id: str) -> dict:
     fields = proposed_action.get("fields", {})
+    amount = fields.get("amount")
+    if not amount or amount <= 0:
+        # "paise bhej diye" with no figure: we can't tell what was paid, so record nothing.
+        logger.info("payment_without_amount")
+        return {"action": "record_payment", "status": "amount_missing"}
+
     contact_info = proposed_action.get("contact", {})
     contact = await contact_repo.get_or_create(business_id, phone_number=contact_info.get("phone"))
     contact_id = contact["id"] if contact else None
@@ -113,22 +136,20 @@ async def _record_payment(proposed_action: dict, business_id: str) -> dict:
     payment = await payment_repo.create({
         "business_id": business_id,
         "contact_id": contact_id,
-        "amount": fields.get("amount") or 0,
+        "amount": amount,
         "direction": "receivable",
         "status": "paid",
         "paid_date": datetime.now(IST).date().isoformat(),
     })
 
-    # Settle the contact's most recent unpaid order, if any (LAK-34).
-    settled_order_id = None
-    if contact_id:
-        order = await order_repo.latest_unpaid_for_contact(business_id, contact_id)
-        if order:
-            await order_repo.set_payment_status(order["id"], "paid")
-            settled_order_id = order["id"]
+    balance = await _settle(business_id, contact_id)
 
-    logger.info("executed", extra={"action": "record_payment", "payment_id": payment["id"], "settled_order": settled_order_id})
-    return {"action": "record_payment", "payment_id": payment["id"], "order_id": settled_order_id}
+    logger.info("executed", extra={"action": "record_payment", "payment_id": payment["id"]})
+    return {
+        "action": "record_payment", "payment_id": payment["id"], "amount": amount,
+        "balance": balance.owed if balance else None,
+        "orders_without_price": balance.without_price if balance else 0,
+    }
 
 
 async def execute(proposed_action: dict, business_id: str, source_message_id: Optional[str] = None) -> dict:

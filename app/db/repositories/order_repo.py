@@ -4,25 +4,29 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from app.db.supabase_client import get_supabase
+from app.db.supabase_client import fetch_all, get_supabase
 
 TABLE = "orders"
 
 
-async def latest_unpaid_for_contact(business_id: str, contact_id: str) -> Optional[dict]:
-    """Most recent order for a contact that isn't fully paid — the one a payment likely settles."""
+async def all_for_balance(
+    business_id: str, contact_id: Optional[str] = None, direction: str = "sale"
+) -> list:
+    """Every order that counts towards a balance, oldest first (optionally one contact)."""
     client = await get_supabase()
-    res = (
-        await client.table(TABLE)
-        .select("*")
-        .eq("business_id", business_id)
-        .eq("contact_id", contact_id)
-        .neq("payment_status", "paid")
-        .order("created_at", desc=True)
-        .limit(1)
-        .execute()
-    ).data
-    return res[0] if res else None
+
+    def build():
+        query = (
+            client.table(TABLE)
+            .select("id,contact_id,total_amount,payment_status")
+            .eq("business_id", business_id)
+            .eq("direction", direction)
+        )
+        if contact_id:
+            query = query.eq("contact_id", contact_id)
+        return query.order("created_at").order("id")
+
+    return await fetch_all(build)
 
 
 async def set_payment_status(order_id: str, status: str) -> None:
@@ -110,28 +114,6 @@ async def summary_between(
     rows = (await q.execute()).data
     total = sum(float(r["total_amount"]) for r in rows if r.get("total_amount") is not None)
     return {"orders": len(rows), "total_amount": total}
-
-
-async def outstanding_by_contact(business_id: str, direction: str = "sale") -> list:
-    """Unpaid orders grouped by contact — the khata (who owes what). Default direction
-    'sale' = receivables (customers who owe us)."""
-    client = await get_supabase()
-    rows = (
-        await client.table(TABLE)
-        .select("contact_id,total_amount")
-        .eq("business_id", business_id)
-        .eq("direction", direction)
-        .neq("payment_status", "paid")
-        .execute()
-    ).data
-    agg: dict = {}
-    for r in rows:
-        cid = r.get("contact_id")
-        bucket = agg.setdefault(cid, {"contact_id": cid, "amount": 0.0, "orders": 0})
-        bucket["orders"] += 1
-        if r.get("total_amount") is not None:
-            bucket["amount"] += float(r["total_amount"])
-    return list(agg.values())
 
 
 async def recent(business_id: str, limit: int = 10) -> list:

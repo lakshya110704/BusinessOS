@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 from string import Template
 
 from app.ai.openai_client import complete_with_tools
+from app.core.balances import outstanding_by_contact
 from app.db.repositories import contact_repo, order_repo
 from app.utils.logger import get_logger
 
@@ -74,14 +75,15 @@ async def answer(business_id: str, question: str) -> str:
         return {"period": period, "orders": s["orders"], "total_rupees": round(s["total_amount"])}
 
     async def pending_udhaar() -> dict:
-        rows = await order_repo.outstanding_by_contact(business_id, direction="sale")
+        rows = await outstanding_by_contact(business_id)
         out = []
         for r in rows:
             name = None
             if r.get("contact_id"):
                 c = await contact_repo.get_by_id(r["contact_id"])
                 name = (c or {}).get("name")
-            out.append({"who": name or "Unknown", "amount_rupees": round(r["amount"]), "unpaid_orders": r["orders"]})
+            out.append({"who": name or "Unknown", "amount_rupees": round(r["amount"]), "unpaid_orders": r["orders"],
+                        "orders_without_price": r["orders_without_price"]})
         out.sort(key=lambda x: x["amount_rupees"], reverse=True)
         return {"debtors": out, "total_pending_rupees": sum(x["amount_rupees"] for x in out)}
 

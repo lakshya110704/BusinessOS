@@ -9,6 +9,8 @@ browser/client. See the RLS TODO in 001_initial.sql before that ever changes.
 """
 from __future__ import annotations
 
+from typing import Callable
+
 from supabase import AsyncClient, acreate_client
 
 from app.config import settings
@@ -28,3 +30,17 @@ async def get_supabase() -> AsyncClient:
             settings.SUPABASE_SERVICE_KEY,
         )
     return _client
+
+
+async def fetch_all(build_query: Callable, page_size: int = 1000) -> list:
+    """Every row of an ordered select. `build_query` must return a new query each time,
+    because .range() adds to a query instead of replacing the last range.
+
+    Supabase returns at most 1000 rows per request and says nothing when it cuts the
+    rest, which would make a balance wrong."""
+    rows: list = []
+    while True:
+        page = (await build_query().range(len(rows), len(rows) + page_size - 1).execute()).data
+        rows.extend(page)
+        if len(page) < page_size:
+            return rows

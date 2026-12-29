@@ -106,6 +106,36 @@ async def send_confirmation(
     return confirmation_id
 
 
+def _rupees(amount: float) -> str:
+    return f"₹{amount:,.2f}".removesuffix(".00")
+
+
+def _done_message(result: dict) -> str:
+    """What to tell the owner after they confirmed. Says only what was really done."""
+    if result.get("action") == "create_order":
+        number, reminder = result.get("order_number"), result.get("reminder_date")
+        message = f"✅ Order logged.{f' ({number})' if number else ''}"
+        return message + (f" Payment reminder set for {reminder}." if reminder else "")
+
+    if result.get("action") == "record_payment":
+        if result.get("status") == "amount_missing":
+            return "⚠️ Payment nahi likha: message mein amount nahi tha."
+        message = f"✅ {_rupees(result['amount'])} payment likh diya."
+        balance = result.get("balance")
+        if balance is None:
+            return message
+        unpriced = result.get("orders_without_price") or 0
+        if balance > 0:
+            message += f" {_rupees(balance)} abhi baaki."
+        elif balance < 0:
+            message += f" {_rupees(-balance)} advance."
+        elif not unpriced:
+            message += " Kuch baaki nahi."
+        return message + (f" {unpriced} order ka amount pata nahi." if unpriced else "")
+
+    return "👍 Theek hai. Iske liye abhi kuch save nahi hota."
+
+
 async def handle_reply(business_id: str, owner_phone: str, reply_value: str) -> str:
     """Process an owner's tap (1/2/3) on the latest pending confirmation.
 
@@ -125,11 +155,7 @@ async def handle_reply(business_id: str, owner_phone: str, reply_value: str) -> 
             logger.info("reply_already_handled", extra={"confirmation_id": confirmation_id})
             return "already_handled"
         result = await execute(pending["proposed_action"], business_id, source_message_id=pending.get("message_id"))
-        order_number = result.get("order_number")
-        reminder_date = result.get("reminder_date")
-        message = f"✅ Order logged.{f' ({order_number})' if order_number else ''}"
-        if reminder_date:
-            message += f" Payment reminder set for {reminder_date}."
+        message = _done_message(result)
         await send_text(owner_phone, message)
         logger.info("reply_handled", extra={"confirmation_id": confirmation_id, "reply": "1", "outcome": "confirmed"})
         return "confirmed"

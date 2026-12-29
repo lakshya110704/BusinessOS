@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Optional
 
-from app.db.supabase_client import get_supabase
+from app.db.supabase_client import fetch_all, get_supabase
 
 TABLE = "payments"
 
@@ -12,6 +13,25 @@ async def create(payment: dict) -> dict:
     client = await get_supabase()
     res = await client.table(TABLE).insert(payment).execute()
     return res.data[0]
+
+
+async def all_received(business_id: str, contact_id: Optional[str] = None) -> list:
+    """Every payment customers have made (optionally one contact)."""
+    client = await get_supabase()
+
+    def build():
+        query = (
+            client.table(TABLE)
+            .select("id,contact_id,amount")
+            .eq("business_id", business_id)
+            .eq("direction", "receivable")
+            .eq("status", "paid")
+        )
+        if contact_id:
+            query = query.eq("contact_id", contact_id)
+        return query.order("created_at").order("id")
+
+    return await fetch_all(build)
 
 
 async def count_received_on(business_id: str, date_iso: str) -> int:
